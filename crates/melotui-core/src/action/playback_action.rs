@@ -616,6 +616,7 @@ fn fetch_missing_lyrics(
             artist_name: track.artist.clone().unwrap_or_default(),
             album_name: track.album.clone(),
             duration_secs: Some(track.duration_ms / 1000).filter(|&d| d > 0),
+            title_alone: true,
             save_path,
             provider: None,
             provider_id: None,
@@ -1826,6 +1827,24 @@ mod lyrics_tests {
         let (album, duration, _) =
             fetch_requested(&handle_submit_command(&mut state, "lyrics fetch".into())).unwrap();
         assert_eq!((album.as_deref(), duration), (Some("LEO-NiNE"), Some(235)));
+
+        // The tags' artist may be a label's name, and the title is then
+        // looked for alone. An artist typed is the one meant.
+        let by_title_alone = |state: &mut AppState, command: &str| {
+            handle_submit_command(state, command.into())
+                .iter()
+                .find_map(|m| match m {
+                    AppMsg::Download(DownloadMsg::RequestFetchLyrics { title_alone, .. }) => {
+                        Some(*title_alone)
+                    }
+                    _ => None,
+                })
+        };
+        assert_eq!(by_title_alone(&mut state, "lyrics fetch"), Some(true));
+        assert_eq!(
+            by_title_alone(&mut state, "lyrics fetch The 1975 - Chocolate"),
+            Some(false)
+        );
 
         // `Artist - Title`, split where spaced.
         let fetched = handle_submit_command(&mut state, "lyrics fetch Jay-Z - 99 Problems".into());

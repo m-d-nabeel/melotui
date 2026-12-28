@@ -2,6 +2,14 @@
 
 Versions are dates: the year, the month, and a count of the releases in that month.
 
+## Unreleased
+
+- `:pl del <playlist>` asks before it deletes, as Shift+D does.
+- `:lyrics fetch <artist> - <title>` no longer saves another artist's song of the same title when that artist's is not found.
+- Desktop media controls are told the position as a song plays. On Linux they showed where it last started, paused or was sought to.
+- With no music folder found, an error in the config is still shown: it is often the reason.
+- The queue says "Not playing from queue" while a song from the library plays, not "No song playing".
+
 ## 2026.11.2
 
 - **melotui is on crates.io**: `cargo install --locked melotui` builds it, and `cargo binstall melotui` fetches the release download. Each of the crates it is made of has a page there saying what it does.
