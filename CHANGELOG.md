@@ -5,6 +5,8 @@ Versions are dates: the year, the month, and a count of the releases in that mon
 ## Unreleased
 
 - `:pl del <playlist>` asks before it deletes, as Shift+D does.
+- The dialog that asks shows both of its answers: "no" was cut off, and a long playlist name pushed out both.
+- The music folder a playing song is in is highlighted in the library when the song is in a folder inside it, and `:find` opens it to show such a song.
 - `:lyrics fetch <artist> - <title>` no longer saves another artist's song of the same title when that artist's is not found.
 - Desktop media controls are told the position as a song plays. On Linux they showed where it last started, paused or was sought to.
 - With no music folder found, an error in the config is still shown: it is often the reason.
