@@ -100,7 +100,7 @@ fn size_for(message: &str, area: Rect) -> (u16, u16) {
 }
 
 /// How many lines `text` wraps to at `width`, a word at a time.
-fn wrapped_lines(text: &str, width: usize) -> usize {
+pub(super) fn wrapped_lines(text: &str, width: usize) -> usize {
     use unicode_width::UnicodeWidthStr;
     let width = width.max(1);
     let mut lines = 1;
