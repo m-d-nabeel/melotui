@@ -12,10 +12,10 @@ rust-version.workspace = true
 [dependencies]
 melotui-core.workspace = true
 melotui-bus.workspace = true
-rusqlite = { version = "0.42", features = ["bundled", "time"] }
+rusqlite = { version = "0.44", features = ["bundled", "time"] }
 anyhow = "1"
 tracing = "0.1"
-lofty = "0.25"
+lofty = "0.26"
 sha2 = "0.11"
 
 [dev-dependencies]
