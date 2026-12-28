@@ -18,6 +18,9 @@ pub enum MprisEvent {
     MediaKey(AppMsg),
 }
 
+/// How often MPRIS is told the position while a song plays, in seconds.
+const POSITION_EVERY_SECS: u64 = 5;
+
 /// Cached snapshot of what we last told the OS, to avoid redundant updates.
 struct CachedState {
     track_id: Option<TrackId>,
@@ -144,8 +147,11 @@ impl MprisManager {
         let seek_changed = current_epoch != self.cached.seek_epoch;
         // MPRIS players are asked where they are, and souvlaki answers with
         // what it was last told; the other systems count on by themselves.
-        let position_changed =
-            cfg!(target_os = "linux") && current_secs != self.cached.position_secs;
+        // Not told each second: souvlaki takes one update a second, and a
+        // pause would wait behind them all.
+        let position_changed = cfg!(target_os = "linux")
+            && current_secs / POSITION_EVERY_SECS
+                != self.cached.position_secs / POSITION_EVERY_SECS;
         let volume_changed = (current_volume - self.cached.volume).abs() > 0.01;
 
         if volume_changed {
