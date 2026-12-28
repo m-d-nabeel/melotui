@@ -56,23 +56,17 @@ impl SidebarNodeId {
             // Tracks -> explicit parent (playlist or folder)
             SidebarNodeId::Track { parent, .. } => Some(*parent.clone()),
 
-            // Folders -> parent folder or folder category
+            // Music folders -> folder category; those in them -> the folder
+            // above, which may be the music folder: it has a row of its own.
             SidebarNodeId::Folder(path) => {
-                for library_root in library_roots {
-                    if path == library_root {
-                        return Some(SidebarNodeId::Category(CategoryId::Folders));
-                    }
-                    if let Some(p) = path.parent() {
-                        if p == library_root {
-                            // Direct child of a root -> folders category
-                            return Some(SidebarNodeId::Category(CategoryId::Folders));
-                        } else if p.starts_with(library_root) {
-                            // Subfolder -> parent folder
-                            return Some(SidebarNodeId::Folder(p.to_path_buf()));
-                        }
-                    }
+                if library_roots.contains(path) {
+                    return Some(SidebarNodeId::Category(CategoryId::Folders));
                 }
-                None
+                let above = path.parent()?;
+                library_roots
+                    .iter()
+                    .any(|root| above.starts_with(root))
+                    .then(|| SidebarNodeId::Folder(above.to_path_buf()))
             }
 
             // Metadata Groupings -> Respective Categories
@@ -81,5 +75,37 @@ impl SidebarNodeId {
             SidebarNodeId::Genre(_) => Some(SidebarNodeId::Category(CategoryId::Genres)),
             SidebarNodeId::Year(_) => Some(SidebarNodeId::Category(CategoryId::Years)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_is_in_the_one_above_it_up_to_the_music_folder() {
+        let roots = ["/home/me/Music".into(), "/home/me/Music-II".into()];
+        let folder = |path: &str| SidebarNodeId::Folder(path.into());
+        let mut node = SidebarNodeId::Track {
+            id: TrackId(1),
+            parent: Box::new(folder("/home/me/Music-II/Pop/Live")),
+        };
+        let mut above = vec![];
+        while let Some(parent) = node.parent(&roots) {
+            above.push(parent.clone());
+            node = parent;
+        }
+        assert_eq!(
+            above,
+            [
+                folder("/home/me/Music-II/Pop/Live"),
+                folder("/home/me/Music-II/Pop"),
+                folder("/home/me/Music-II"),
+                SidebarNodeId::Category(CategoryId::Folders),
+                SidebarNodeId::Root,
+            ]
+        );
+        // One in no music folder is nowhere in the tree.
+        assert_eq!(folder("/home/me/Other/Pop").parent(&roots), None);
     }
 }

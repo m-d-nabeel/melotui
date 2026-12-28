@@ -965,6 +965,17 @@ mod tests {
     }
 
     #[test]
+    fn a_song_found_in_a_closed_music_folder_is_shown() {
+        let mut state = songs(&[(1, "Faded", Some("Alan Walker"), None)]);
+        assert!(state.session.nav.library.expanded_ids.is_empty());
+
+        handle_search(&mut state, SearchField::Song, "faded".into());
+        let nav = &state.session.nav.library;
+        let found = nav.selected_id.clone().unwrap();
+        assert!(projector::get_index_of(&state.library, nav, &found).is_some());
+    }
+
+    #[test]
     fn the_closest_titles_come_first_and_find_looks_everywhere() {
         let mut state = songs(&[
             (1, "Home", Some("Someone"), None),
