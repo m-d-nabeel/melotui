@@ -107,6 +107,7 @@ pub fn run(worker: impl IpcWorker<DownloadCommand>) {
                     artist_name,
                     album_name,
                     duration_secs,
+                    title_alone,
                     save_path,
                     provider,
                     provider_id,
@@ -123,6 +124,7 @@ pub fn run(worker: impl IpcWorker<DownloadCommand>) {
                             artist_name,
                             album_name,
                             duration_secs,
+                            title_alone,
                             save_path,
                             provider,
                             provider_id,
@@ -599,6 +601,7 @@ fn fetch_lyrics_task(
     artist_name: String,
     album_name: Option<String>,
     duration_secs: Option<u64>,
+    title_alone: bool,
     save_path: PathBuf,
     provider: Option<String>,
     provider_id: Option<String>,
@@ -643,7 +646,8 @@ fn fetch_lyrics_task(
             // The song by its tags; then searched for by artist and title;
             // then, the length known to tell it from others of the name, by
             // title alone, for a song whose "artist" is its label or the
-            // channel it was downloaded from.
+            // channel it was downloaded from. Not when the artist was typed:
+            // another's song of the name and length would be saved for it.
             let exact = (!artist_name.is_empty())
                 .then(|| {
                     let mut query = vec![
@@ -668,7 +672,7 @@ fn fetch_lyrics_task(
                         .flatten()
                 })
                 .or_else(|| {
-                    (artist_name.is_empty() || duration_secs.is_some())
+                    (artist_name.is_empty() || (title_alone && duration_secs.is_some()))
                         .then(|| lrclib_search(&track_name))
                         .flatten()
                 })

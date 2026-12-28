@@ -91,13 +91,19 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &AppState) {
             frame.render_widget(Paragraph::new(header_lines), chunks[0]);
         }
     } else {
+        // Short enough for the narrowest sidebar.
+        let said = if current_track.is_some() {
+            "Not playing from queue"
+        } else {
+            "No song playing"
+        };
         let no_playing_lines = vec![Line::from(vec![
             Span::styled(
                 " ▶ ",
                 Style::default().fg(t.fg_muted).add_modifier(Modifier::BOLD),
             ),
             Span::styled(
-                "No song playing",
+                said,
                 Style::default()
                     .fg(t.fg_muted)
                     .add_modifier(Modifier::ITALIC),

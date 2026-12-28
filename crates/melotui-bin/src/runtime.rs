@@ -76,7 +76,10 @@ pub fn run(config: melotui_core::config::AppConfig) -> Result<()> {
     startup_errors.extend(keymap_errors);
     startup_errors.extend(theme_problems(&state));
 
-    if music_roots.is_empty() {
+    if let Some(msg) = config_errors_said(&startup_errors, music_roots.is_empty()) {
+        state.set_notification_with_duration(NotificationKind::Error, msg.clone(), 7);
+        startup_said = Some(msg);
+    } else if music_roots.is_empty() {
         state.set_notification_with_duration(
             NotificationKind::Warning,
             format!(
@@ -85,14 +88,6 @@ pub fn run(config: melotui_core::config::AppConfig) -> Result<()> {
             ),
             15,
         );
-    } else if !startup_errors.is_empty() {
-        let msg = format!(
-            "Config Errors ({}). Check logs for details: {}",
-            startup_errors.len(),
-            startup_errors[0]
-        );
-        state.set_notification_with_duration(NotificationKind::Error, msg.clone(), 7);
-        startup_said = Some(msg);
     } else {
         state.set_notification(NotificationKind::Info, "Loading library...");
     }
@@ -578,6 +573,23 @@ fn process_effects(ctx: &mut RuntimeContext, state: &mut AppState) -> bool {
     changed
 }
 
+/// What is said at start of the errors in the config files, if any. A config
+/// that cannot be read is often why there is no music folder, so that is not
+/// said in the error's place; it comes first, an error of several lines being
+/// cut at the end.
+fn config_errors_said(errors: &[String], no_music_folder: bool) -> Option<String> {
+    let first = errors.first()?;
+    let folder = if no_music_folder {
+        "No music folder found. "
+    } else {
+        ""
+    };
+    Some(format!(
+        "{folder}Config Errors ({}). Check logs for details: {first}",
+        errors.len()
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -700,6 +712,20 @@ mod tests {
         assert!(draws_now(true, false, true, false));
         // And the other way: the spectrum just came back.
         assert!(draws_now(true, false, false, true));
+    }
+
+    #[test]
+    fn a_config_error_is_said_with_a_music_folder_or_without() {
+        let errors = vec!["bad config.toml".to_string(), "bad theme".to_string()];
+        assert_eq!(config_errors_said(&[], true), None);
+        assert_eq!(
+            config_errors_said(&errors, false).unwrap(),
+            "Config Errors (2). Check logs for details: bad config.toml"
+        );
+        assert_eq!(
+            config_errors_said(&errors, true).unwrap(),
+            "No music folder found. Config Errors (2). Check logs for details: bad config.toml"
+        );
     }
 
     #[test]

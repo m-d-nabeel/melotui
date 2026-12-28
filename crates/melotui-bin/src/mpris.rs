@@ -18,12 +18,17 @@ pub enum MprisEvent {
     MediaKey(AppMsg),
 }
 
+/// How often MPRIS is told the position while a song plays, in seconds.
+const POSITION_EVERY_SECS: u64 = 5;
+
 /// Cached snapshot of what we last told the OS, to avoid redundant updates.
 struct CachedState {
     track_id: Option<TrackId>,
     status: PlaybackStatus,
     cover_path: Option<PathBuf>,
     seek_epoch: u64,
+    /// The position told, in whole seconds.
+    position_secs: u64,
     volume: f32,
 }
 
@@ -118,6 +123,7 @@ impl MprisManager {
                     status: PlaybackStatus::Stopped,
                     cover_path: None,
                     seek_epoch: 0,
+                    position_secs: 0,
                     volume: 1.0,
                 },
             },
@@ -133,11 +139,19 @@ impl MprisManager {
         let current_cover = &state.current_cover_path;
         let current_epoch = state.seek_epoch();
         let current_volume = state.volume();
+        let current_secs = state.progress_ms() / 1000;
 
         let track_changed = current_id != self.cached.track_id;
         let status_changed = *current_status != self.cached.status;
         let cover_changed = *current_cover != self.cached.cover_path;
         let seek_changed = current_epoch != self.cached.seek_epoch;
+        // MPRIS players are asked where they are, and souvlaki answers with
+        // what it was last told; the other systems count on by themselves.
+        // Not told each second: souvlaki takes one update a second, and a
+        // pause would wait behind them all.
+        let position_changed = cfg!(target_os = "linux")
+            && current_secs / POSITION_EVERY_SECS
+                != self.cached.position_secs / POSITION_EVERY_SECS;
         let volume_changed = (current_volume - self.cached.volume).abs() > 0.01;
 
         if volume_changed {
@@ -149,7 +163,7 @@ impl MprisManager {
         }
 
         // Update playback status and position
-        if status_changed || track_changed || seek_changed {
+        if status_changed || track_changed || seek_changed || position_changed {
             let playback = match current_status {
                 PlaybackStatus::Playing => MediaPlayback::Playing {
                     progress: Some(souvlaki::MediaPosition(std::time::Duration::from_millis(
@@ -170,6 +184,7 @@ impl MprisManager {
 
             self.cached.status = current_status.clone();
             self.cached.seek_epoch = current_epoch;
+            self.cached.position_secs = current_secs;
         }
 
         // Update metadata (track info + cover art)

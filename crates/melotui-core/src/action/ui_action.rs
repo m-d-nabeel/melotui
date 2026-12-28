@@ -2,7 +2,7 @@ use crate::state::audio::Effect;
 use crate::{
     AppMsg, AppState, Command, UIMode,
     command::{LyricsView, Macro, Panel, Reset},
-    domain::PlaylistMeta,
+    domain::{PlaylistId, PlaylistMeta},
     message::{
         audio::AudioMsg, download::DownloadMsg, library::LibraryMsg, navigation::NavigationMsg,
         playback::PlaybackMsg, ui::UIMsg,
@@ -120,6 +120,7 @@ pub fn handle_lyrics_selector_submit(state: &mut AppState) -> Vec<AppMsg> {
                         artist_name: c.artist_name,
                         album_name: None,
                         duration_secs: None,
+                        title_alone: false,
                         save_path,
                         provider: Some(provider),
                         provider_id: c.provider_id,
@@ -208,6 +209,11 @@ pub fn handle_delete_playlist_confirm(state: &mut AppState) -> Vec<AppMsg> {
         Some(SidebarNodeId::Playlist(id)) => *id,
         _ => return vec![],
     };
+    confirm_delete_playlist(state, pid)
+}
+
+/// Asks before the playlist is deleted, by its key or by `:pl del`.
+fn confirm_delete_playlist(state: &mut AppState, pid: PlaylistId) -> Vec<AppMsg> {
     let name = match state.library.get_playlist(pid) {
         Some(p) => p.name.clone(),
         None => return vec![],
@@ -462,6 +468,9 @@ fn process_command_input(state: &mut AppState, input: String) -> Vec<AppMsg> {
         Command::FetchLyrics { query } => {
             if let Some(track) = state.get_playing_track() {
                 // `Artist - Title`, split where it is spaced, as Jay-Z is not.
+                // With the artist given, a song of the name by another is not
+                // the one asked for.
+                let title_alone = query.is_none();
                 let (track_name, artist_name, album_name) = match query {
                     Some(q) => match q.split_once(" - ") {
                         Some((a, t)) => (t.trim().to_string(), a.trim().to_string(), None),
@@ -504,6 +513,7 @@ fn process_command_input(state: &mut AppState, input: String) -> Vec<AppMsg> {
                     artist_name,
                     album_name,
                     duration_secs,
+                    title_alone,
                     save_path,
                     provider: None,
                     provider_id: None,
@@ -558,7 +568,14 @@ fn process_command_input(state: &mut AppState, input: String) -> Vec<AppMsg> {
             vec![AppMsg::Library(LibraryMsg::RequestCreatePlaylist(name))]
         }
         Command::DeletePlaylist { name } => {
-            vec![AppMsg::Library(LibraryMsg::RequestDeletePlaylist(name))]
+            let Some(pid) = state.library.find_playlist_by_name(&name) else {
+                state.session.notification.current = Some(Notification::new(
+                    NotificationKind::Warning,
+                    format!("Playlist '{name}' not found"),
+                ));
+                return vec![];
+            };
+            confirm_delete_playlist(state, pid)
         }
         Command::AddToPlaylist { name } => {
             // resolve selected track
@@ -1577,6 +1594,32 @@ mod tests {
         handle_dsp_reset_control(&mut state);
         assert_eq!(state.volume(), 1.0);
         assert!(!state.is_muted());
+    }
+
+    #[test]
+    fn a_playlist_deleted_by_command_is_asked_about_first() {
+        let mut state = test_state();
+        state.library.add_playlist(PlaylistId(1), "Mix".into());
+
+        // Asked under the playlist's own name, however it was typed.
+        assert!(handle_submit_command(&mut state, "pl del mix".into()).is_empty());
+        assert_eq!(state.session.ui.mode, UIMode::Confirm);
+        assert_eq!(
+            state.confirm_dialog().unwrap().message,
+            "Delete playlist \"Mix\"?"
+        );
+        assert!(handle_confirm_no(&mut state).is_empty());
+
+        handle_submit_command(&mut state, "pl del Mix".into());
+        assert!(matches!(
+            handle_confirm_yes(&mut state).as_slice(),
+            [AppMsg::Library(LibraryMsg::RequestDeletePlaylist(name))] if name == "Mix"
+        ));
+
+        // One that is not there is said so, with nothing to ask.
+        assert!(handle_submit_command(&mut state, "pl del Other".into()).is_empty());
+        assert_eq!(state.session.ui.mode, UIMode::Normal);
+        assert!(state.confirm_dialog().is_none());
     }
 
     #[test]

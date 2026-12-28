@@ -54,6 +54,7 @@ pub fn appmsg_to_ipc(msg: &AppMsg, library_roots: &[PathBuf]) -> Option<IpcComma
                 artist_name,
                 album_name,
                 duration_secs,
+                title_alone,
                 save_path,
                 provider,
                 provider_id,
@@ -62,6 +63,7 @@ pub fn appmsg_to_ipc(msg: &AppMsg, library_roots: &[PathBuf]) -> Option<IpcComma
                 artist_name: artist_name.clone(),
                 album_name: album_name.clone(),
                 duration_secs: *duration_secs,
+                title_alone: *title_alone,
                 save_path: save_path.clone(),
                 provider: provider.clone(),
                 provider_id: provider_id.clone(),
@@ -417,6 +419,7 @@ mod tests {
             artist_name: "Test Artist".to_string(),
             album_name: Some("Test Album".to_string()),
             duration_secs: Some(200),
+            title_alone: true,
             save_path: std::path::PathBuf::from("/path/to/lyrics.lrc"),
             provider: None,
             provider_id: None,
@@ -428,12 +431,14 @@ mod tests {
                 artist_name,
                 album_name,
                 duration_secs,
+                title_alone,
                 save_path,
                 provider: _,
                 provider_id: _,
             }) => {
                 assert_eq!(album_name.as_deref(), Some("Test Album"));
                 assert_eq!(duration_secs, Some(200));
+                assert!(title_alone);
                 assert_eq!(track_name, "Test Title");
                 assert_eq!(artist_name, "Test Artist");
                 assert_eq!(save_path, std::path::PathBuf::from("/path/to/lyrics.lrc"));
